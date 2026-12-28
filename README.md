@@ -55,7 +55,6 @@ miniagent/
     northwind_ground_truth.json — precomputed answers for the ground-truth checks
 docs/
   modules.md        — what each module does
-  validation.md     — how the framework was tested
 ```
 
 ## Setup & Run
@@ -214,5 +213,4 @@ result.structured  # Answer(text='Yes', confidence=0.95)
 
 - [Modules](docs/modules.md) — what each file does
 - [Northwind example](miniagent/examples/northwind/README.md) — how the three agents fit together
-- [Validation approach](docs/validation.md) — how the framework was tested
 - [Test questions](miniagent/examples/Northwind_test_questions.md) — single-shot and multi-turn questions with ground truth
