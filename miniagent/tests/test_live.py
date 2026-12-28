@@ -185,8 +185,8 @@ def _answer_contains(text: str, *needles) -> bool:
 class TestNorthwindGroundTruth:
     """Compare agent answers to northwind_ground_truth.json.
 
-    These are the end-to-end checks that docs/validation.md describes.
-    They are intentionally a small, high-signal subset (the single-shot
+    End-to-end checks against the ground truth. Intentionally a small,
+    high-signal subset (the single-shot
     questions with unambiguous numeric answers).
     """
 
