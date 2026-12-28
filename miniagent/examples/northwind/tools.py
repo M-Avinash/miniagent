@@ -14,9 +14,9 @@ shared_state: dict = {"entities": {}, "data_desc": ""}
 
 
 @tool
-def odata_query(entity: str, filter: str = None, select: str = None,
-                top: int = None, skip: int = None, orderby: str = None,
-                expand: str = None) -> str:
+def odata_query(entity: str, filter: str | None = None, select: str | None = None,
+                top: int | None = None, skip: int | None = None, orderby: str | None = None,
+                expand: str | None = None) -> str:
     """Query the Northwind OData service.
     Args:
         entity (str): The entity set to query (e.g., 'Orders', 'Products', 'Customers').
