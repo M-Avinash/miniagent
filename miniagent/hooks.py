@@ -10,17 +10,17 @@ flag after each emit().
 """
 
 import sys
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from .events import EventType, HookEvent
 
-HookFn = Callable[[HookEvent], Optional[HookEvent]]
+HookFn = Callable[[HookEvent], HookEvent | None]
 
 
 class HookPipeline:
     """Runs an ordered list of hooks over a HookEvent."""
 
-    def __init__(self, hooks: list = None):
+    def __init__(self, hooks: list | None = None):
         self.hooks: list = list(hooks) if hooks else []
 
     def add(self, hook: HookFn) -> "HookPipeline":

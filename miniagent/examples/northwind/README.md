@@ -12,7 +12,7 @@ Orchestrator ──handoff──▶ Data Fetcher ──handoff──▶ Data Ana
 |-------|-------|----------------------|
 | Orchestrator | `handoff` | `make_handoff_tool`, `handoff_hook` — reads the question, routes to the fetcher |
 | Data Fetcher | `odata_query`, `odata_metadata`, `handoff` | `@tool` (OData queries), `GraphMemory` hooks (tracks entity keys), shared state (stores full result) |
-| Data Analyst | `analyze_data` | `run_python` sandbox (executes LLM-generated Python against the data), self-healing hook (retries up to 3x on error) |
+| Data Analyst | `analyze_data` | `run_python` separate subprocess (executes LLM-generated Python against the data), self-healing hook (retries up to 3x on error) |
 
 **How the framework pieces fit together in this example:**
 
@@ -20,7 +20,7 @@ Orchestrator ──handoff──▶ Data Fetcher ──handoff──▶ Data Ana
 - **Handoff orchestrator** (`orchestrator.py`) — follows the chain. The orchestrator agent calls `handoff(target_agent='data_fetcher')`, the hook sets the route, the orchestrator runs the next agent.
 - **Shared state** — a dict passed to `HandoffOrchestrator`. The fetcher stores fetched entities (Orders, Products, etc.); the analyst reads them via `analyze_data`. The orchestrator maintains a `session` list for multi-turn context. Avoids passing large JSON through tool-call arguments.
 - **Graph memory** (`graph_memory.py`) — after each `odata_query`, a hook extracts primary keys (e.g. `OrderID: 10248`) and stores them. Before each LLM call, another hook injects the active entity path into the system prompt so the model knows which records are in scope.
-- **Sandbox** (`sandbox.py`) — the analyst writes Python code, `run_python` executes it in an isolated subprocess (minimal env, temp cwd, timeout). Errors come back as strings so the agent can fix and retry.
+- **Separate subprocess** (`sandbox.py`) — the analyst writes Python code, `run_python` executes it in a separate subprocess (minimal env, temp cwd, timeout). Errors come back as strings so the agent can fix and retry.
 - **Self-healing hook** — counts `analyze_data` failures. After 3 errors, sets `abort` so the agent stops retrying and returns what it has.
 - **Verbose log** (`observe.py`) — every LLM call, tool call, and result is printed to the terminal, labeled by agent name.
 

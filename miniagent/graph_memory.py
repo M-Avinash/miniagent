@@ -151,8 +151,12 @@ def graph_injection_hook(graph: GraphMemory):
             return event
         messages = event.messages
         if messages and messages[0].get("role") == "system":
-            messages[0]["content"] = messages[0]["content"] + "\n\n" + block
-            event.messages = messages
+            # Copy the list and the system dict: mutating in place would
+            # write the block into Memory's stored message and duplicate
+            # it on every turn.
+            new_messages = list(messages)
+            new_messages[0] = {**messages[0], "content": messages[0]["content"] + "\n\n" + block}
+            event.messages = new_messages
         return event
 
     return hook

@@ -15,7 +15,7 @@ import time
 import uuid
 
 
-def verbose_log(label: str = "agent", debug: bool = False, log_file: str = None):
+def verbose_log(label: str = "agent", debug: bool = False, log_file: str | None = None):
     """Return a hook that logs every agent event.
 
     Args:
@@ -37,8 +37,12 @@ def verbose_log(label: str = "agent", debug: bool = False, log_file: str = None)
         elif event.type.value == "llm_response":
             msg = event.response
             if msg is not None:
-                content = (msg.content or "")[:80]
-                n_tools = len(msg.tool_calls or [])
+                if isinstance(msg, dict):
+                    content = (msg.get("content") or "")[:80]
+                    n_tools = len(msg.get("tool_calls") or [])
+                else:
+                    content = (msg.content or "")[:80]
+                    n_tools = len(msg.tool_calls or [])
                 line = f"{prefix} LLM response (turn {event.turn}): {content!r}"
                 if n_tools:
                     line += f" + {n_tools} tool call(s)"
@@ -77,7 +81,7 @@ def verbose_log(label: str = "agent", debug: bool = False, log_file: str = None)
     return _log
 
 
-def trace_hook(path: str, run_id: str = None):
+def trace_hook(path: str, run_id: str | None = None):
     """Return a hook that writes a machine-readable JSONL audit trail.
 
     One line per event, timestamped, with agent name, turn number, and the

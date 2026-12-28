@@ -1,4 +1,4 @@
-"""tools.py — OData query, metadata, and sandboxed analysis tools."""
+"""tools.py — OData query, metadata, and subprocess analysis tools."""
 
 import json
 import os
@@ -79,7 +79,7 @@ def odata_metadata() -> str:
 
 @tool
 def analyze_data(code: str, timeout: int = 30) -> str:
-    """Run Python code against the data stored in shared state, in a sandbox.
+    """Run Python code against the data stored in shared state, in a separate subprocess.
 
     The code runs in a subprocess with a timeout (reuses run_python). The
     variable `data` is pre-loaded with the full result from odata_query.

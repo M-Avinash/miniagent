@@ -13,7 +13,6 @@ class EventType(str, Enum):
     LLM_RESPONSE = "llm_response"
     TOOL_CALL = "tool_call"
     TOOL_RESULT = "tool_result"
-    MEMORY = "memory"
     AGENT_END = "agent_end"
     ERROR = "error"
 
@@ -36,12 +35,12 @@ class HookEvent:
 
     type: EventType
     turn: int = 0
-    messages: list = None
+    messages: list | None = None
     response: Any = None
-    tool_name: str = None
-    tool_args: dict = None
+    tool_name: str | None = None
+    tool_args: dict | None = None
     tool_result: Any = None
-    error: Exception = None
+    error: Exception | None = None
     data: dict = field(default_factory=dict)
 
 
@@ -67,5 +66,5 @@ class AgentResult:
     structured: Any = None
     usage: dict = field(default_factory=dict)
     aborted: bool = False
-    abort_reason: str = None
-    handoff: str = None
+    abort_reason: str | None = None
+    handoff: str | None = None

@@ -1,11 +1,11 @@
-"""sandbox.py — run Python code in an isolated subprocess.
+"""sandbox.py — run Python code in a separate subprocess.
 
-The run_python tool executes code in a separate process with:
+This is process isolation, not a security sandbox. The code runs with
+full Python: it can read files the user can read, reach the network,
+and install packages. What it does get:
 - A minimal environment (no API keys, no HOME, no SSH)
-- A temp directory as cwd (no access to project files)
-- A timeout (killed if it hangs)
-- Full Python inside (can pip install, use any stdlib, roam freely
-  within its own temp dir and process memory)
+- A temp directory as cwd
+- A timeout, capped at MAX_TIMEOUT (killed if it hangs)
 
 If the code hangs, crashes, or calls os._exit(), only the subprocess
 dies — the agent keeps running. Errors and timeouts come back as strings.
@@ -18,9 +18,12 @@ import tempfile
 
 from .tool import tool
 
+MAX_TIMEOUT = 60  # seconds; caps any timeout the model requests
+
+
 
 def _minimal_env() -> dict:
-    """Build a minimal environment for the sandbox subprocess.
+    """Build a minimal environment for the subprocess.
 
     Keeps only what Python needs to run: PATH (for the interpreter),
     PYTHONPATH (empty), and a few locale vars. Drops everything else:
@@ -28,7 +31,7 @@ def _minimal_env() -> dict:
     """
     env = {}
     # Keep PATH so the subprocess can find system binaries if it needs them
-    # (e.g., for subprocess calls within the sandbox code itself).
+    # (e.g., for subprocess calls within the code itself).
     if "PATH" in os.environ:
         env["PATH"] = os.environ["PATH"]
     # Keep locale for text handling
@@ -45,20 +48,21 @@ def _minimal_env() -> dict:
         env.pop(key, None)
     # No HOME — the subprocess can't read ~/.ssh, ~/.aws, ~/.config
     env["HOME"] = os.environ.get("_SANDBOX_HOME", tempfile.gettempdir())
-    # No PYTHONPATH — the sandbox code can't import from the project
+    # No PYTHONPATH — the code does not inherit the project's import path
     env["PYTHONPATH"] = ""
     return env
 
 
 @tool
 def run_python(code: str, timeout: int = 10) -> str:
-    """Run Python code in a sandboxed subprocess and return its output.
+    """Run Python code in a separate subprocess and return its output.
 
     The code runs in a separate process with a minimal environment
     (no API keys, no HOME) and a temp directory as its working directory.
-    The code has full access to Python's standard library and can pip
-    install packages — but it cannot read your environment variables,
-    your home directory, or your project files.
+    This is process isolation, not a security sandbox: the code has full
+    access to Python, can pip install packages, can reach the network,
+    and can read any file the user can read. The timeout is capped at
+    MAX_TIMEOUT seconds.
 
     stdout and stderr are captured and returned. If the code raises an
     exception, exits non-zero, or times out, the error is returned as a
@@ -68,6 +72,7 @@ def run_python(code: str, timeout: int = 10) -> str:
         code (str): The Python code to execute.
         timeout (int): Max seconds to wait before killing the subprocess.
     """
+    timeout = max(1, min(int(timeout), MAX_TIMEOUT))
     # Create a temp dir for the subprocess to use as its working directory
     sandbox_dir = tempfile.mkdtemp(prefix="miniagent_sandbox_")
     try:
@@ -82,7 +87,7 @@ def run_python(code: str, timeout: int = 10) -> str:
     except Exception as e:
         return f"[error] {type(e).__name__}: {e}"
     finally:
-        # Clean up the sandbox dir
+        # Clean up the temp dir
         import shutil
         try:
             shutil.rmtree(sandbox_dir, ignore_errors=True)

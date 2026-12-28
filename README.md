@@ -41,7 +41,7 @@ miniagent/
   events.py         — EventType, HookEvent, AgentResult
   memory.py         — bounded conversation window
   structured.py     — JSON extraction + validation
-  sandbox.py        — run_python (isolated subprocess)
+  sandbox.py        — run_python (separate subprocess, not a security sandbox)
   observe.py        — verbose_log + trace_hook (JSONL audit trail)
   observation.py    — ObservationalMemory (cross-run JSONL)
   orchestrator.py   — HandoffOrchestrator + handoff/abort markers
@@ -180,8 +180,8 @@ result.structured  # Answer(text='Yes', confidence=0.95)
 ## Design Choices
 
 - **Minimal loop, everything else is a hook.** The reason → act → observe loop in `agent.py` stays small. Logging, entity tracking, self-healing and routing are all hooks, so behavior can be changed without touching the core.
-- **Layered memory.** Bounded window within a run, observational memory (distilled summaries) across runs, graph memory for records in scope.
-- **Code execution instead of reasoning over raw data.** The analyst writes Python that runs in a sandboxed subprocess. More accurate than asking the model to read rows, and errors come back as strings so the agent can self-correct.
+- **Layered memory.** Bounded window within a run, observational memory (short excerpts from previous runs) across runs, graph memory for records in scope.
+- **Code execution instead of reasoning over raw data.** The analyst writes Python that runs in a separate subprocess. More accurate than asking the model to read rows, and errors come back as strings so the agent can self-correct.
 - **Shared state instead of passing data through tool arguments.** Fetched datasets live in a dict that agents read directly, avoiding pushing large JSON through the context window.
 - **Multi-agent handoffs with single-job agents.** Narrow tools and prompts per agent make routing explicit and each step easier to test.
 - **Provider-agnostic.** Any OpenAI-compatible endpoint works.

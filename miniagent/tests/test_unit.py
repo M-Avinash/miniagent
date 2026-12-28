@@ -597,3 +597,69 @@ class TestBuildOutputSchema:
             x: "SomeUnknownType"
         schema = Agent._build_output_schema(Weird)
         assert schema["properties"]["x"]["type"] == "string"
+
+
+# ─── Regression tests for fixes made before the GitHub push ──────────────
+class TestRegressionFixes:
+    def test_no_config_file_does_not_crash(self, monkeypatch):
+        """LLMClient() must work when no config.env exists anywhere."""
+        import miniagent.llm as llmmod
+        monkeypatch.setattr(llmmod, "_CONFIG_PATH", None)
+        monkeypatch.setattr(llmmod, "_config_loaded", False)
+        llm = LLMClient(api_key="x")
+        assert llm.model is not None
+
+    def test_graph_injection_does_not_mutate_memory(self):
+        """The injection hook must not duplicate its block in stored memory."""
+        g = GraphMemory()
+        g.add_record("Order", {"OrderID": 7}, "OrderID")
+        hook = graph_injection_hook(g)
+        m = Memory()
+        m.add({"role": "system", "content": "SYS"})
+        m.add({"role": "user", "content": "hi"})
+        for _ in range(3):
+            hook(HookEvent(type=EventType.LLM_CALL, messages=m.get_messages()))
+        assert m.messages[0]["content"].count("SEMANTIC GRAPH MEMORY") == 0
+
+    def test_run_python_positional(self):
+        r = run_python("print(6 * 7)")
+        assert "[exit 0]" in r and "42" in r
+
+    def test_run_python_timeout_capped(self):
+        import miniagent.sandbox as sb
+        r = run_python({"code": "import time; time.sleep(2)", "timeout": 10**9})
+        assert "[timeout]" in r or "[exit 0]" in r  # capped at MAX_TIMEOUT, no crash
+        assert sb.MAX_TIMEOUT == 60
+
+    def test_hook_abort_stops_loop(self):
+        """A hook abort on a tool call must stop the run, not feed a marker."""
+        from miniagent import Agent
+        from unittest.mock import MagicMock
+
+        def block_tool(event):
+            if event.type == EventType.TOOL_CALL:
+                event.data["abort"] = True
+                event.data["abort_reason"] = "blocked"
+            return event
+
+        @tool
+        def ping() -> str:
+            """Ping."""
+            return "pong"
+
+        fake_msg = MagicMock()
+        fake_msg.model_dump.return_value = {
+            "role": "assistant", "content": "",
+            "tool_calls": [{"id": "1", "type": "function",
+                            "function": {"name": "ping", "arguments": "{}"}}],
+        }
+        fake_resp = MagicMock()
+        fake_resp.choices = [MagicMock(message=fake_msg)]
+        fake_resp.usage = None
+        fake_llm = MagicMock()
+        fake_llm.chat.return_value = fake_resp
+
+        agent = Agent("You are helpful.", llm=fake_llm, tools=[ping], hooks=[block_tool])
+        result = agent.run("ping it")
+        assert result.aborted is True
+        assert "blocked" in (result.abort_reason or "")

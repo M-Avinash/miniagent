@@ -1,9 +1,10 @@
-"""observation.py — distilled observational memory.
+"""observation.py — observational memory.
 
-ObservationalMemory distills each agent run into a brief observation
-(1-3 lines, ~50 words) and appends it to a capped JSONL file. On the next
-run, the last N observations are injected into the system prompt so the
-agent has continuity without the full transcript.
+ObservationalMemory records a short excerpt of each agent run (the user
+message and the final answer, truncated) and appends it to a capped
+JSONL file. On the next run, the last N excerpts are injected into the
+system prompt so the agent has continuity without the full transcript.
+No model call is involved: excerpts are plain truncations, not summaries.
 
 Usage:
     from miniagent.observation import ObservationalMemory
@@ -19,7 +20,7 @@ from collections import deque
 
 
 class ObservationalMemory:
-    """A rolling log of distilled observations, stored as JSONL.
+    """A rolling log of short run excerpts, stored as JSONL.
 
     Args:
         label: A short tag identifying this agent (stored on each observation).
@@ -60,7 +61,7 @@ class ObservationalMemory:
             pass
 
     def hook(self, event):
-        """AGENT_END hook: distill the run into an observation and store it."""
+        """AGENT_END hook: record a short excerpt of the run and store it."""
         if event.type.value != "agent_end":
             return event
 
@@ -86,7 +87,7 @@ class ObservationalMemory:
         self._save()
         return event
 
-    def recall(self, count: int = None):
+    def recall(self, count: int | None = None):
         """Return the last N observations (most recent last)."""
         count = count or self.recall_count
         entries = list(self._entries)

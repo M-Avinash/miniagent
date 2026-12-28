@@ -10,7 +10,8 @@ import asyncio
 import inspect
 import json
 import re
-from typing import get_type_hints
+from collections.abc import Callable
+from typing import Any, get_type_hints, overload
 
 _TYPE_MAP = {
     str: "string",
@@ -127,6 +128,14 @@ class Tool:
         """
         if len(args) == 1 and isinstance(args[0], dict) and not kwargs:
             kwargs = args[0]
+        elif args and not kwargs:
+            # Positional form, e.g. run_python("print(1)")
+            params = [p.name for p in inspect.signature(self.func).parameters.values()
+                      if p.name not in ("self", "cls")
+                      and p.kind in (inspect.Parameter.POSITIONAL_ONLY,
+                                     inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+            if len(args) <= len(params):
+                kwargs = dict(zip(params, args, strict=False))
         if self.is_async:
             result = await self.func(**kwargs)
         else:
@@ -153,7 +162,16 @@ class Tool:
             return asyncio.run(self.execute(*args, **kwargs))
 
 
-def tool(func=None, *, name=None, description=None):
+@overload
+def tool(func: Callable[..., Any]) -> Tool: ...
+
+
+@overload
+def tool(func: None = None, *, name: str | None = None,
+         description: str | None = None) -> Callable[[Callable[..., Any]], Tool]: ...
+
+
+def tool(func=None, *, name: str | None = None, description: str | None = None) -> Any:
     """Use as @tool or @tool(name="...", description="...")."""
     if func is not None:
         return Tool(func, name=name, description=description)
@@ -163,7 +181,7 @@ def tool(func=None, *, name=None, description=None):
     return wrapper
 
 
-def make_handoff_tool(valid_targets: list = None) -> Tool:
+def make_handoff_tool(valid_targets: list | None = None) -> Tool:
     """Create a handoff tool that an agent can call to hand off to another agent.
 
     Args:

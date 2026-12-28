@@ -9,7 +9,8 @@ OpenAI setup: just export OPENAI_API_KEY — no config file needed.
 
 import os
 import time
-from typing import Generator
+from collections.abc import Generator
+from typing import Any
 
 from openai import OpenAI, RateLimitError
 
@@ -42,7 +43,7 @@ def _load_config():
     global _config_loaded
     if _config_loaded:
         return
-    if not os.path.exists(_CONFIG_PATH):
+    if _CONFIG_PATH is None or not os.path.exists(_CONFIG_PATH):
         _config_loaded = True
         return
     with open(_CONFIG_PATH) as f:
@@ -108,7 +109,7 @@ class LLMClient:
             client_kwargs["base_url"] = base_url
         self._client = OpenAI(**client_kwargs)
 
-    def chat(self, messages, tools=None, tool_choice=None, **kwargs):
+    def chat(self, messages, tools=None, tool_choice=None, **kwargs) -> Any:
         """One LLM call. Returns the raw API response.
 
         If stream=True is in kwargs, returns a generator that yields
@@ -141,7 +142,9 @@ class LLMClient:
                 if attempt >= self.max_retries:
                     break
                 time.sleep(_RETRY_DELAYS[min(attempt, len(_RETRY_DELAYS) - 1)])
-        raise last_error
+        if last_error is not None:
+            raise last_error
+        raise RuntimeError("chat failed with no error captured")
 
     def _stream(self, params: dict) -> Generator:
         """Stream a chat completion. Yields (delta_text, accumulated_message_dict).
@@ -156,7 +159,14 @@ class LLMClient:
         content_parts = []
         tool_calls = {}  # index -> {id, name, arguments_parts}
 
+        usage = {}
         for chunk in stream:
+            if getattr(chunk, "usage", None):
+                usage = {
+                    "prompt_tokens": getattr(chunk.usage, "prompt_tokens", 0),
+                    "completion_tokens": getattr(chunk.usage, "completion_tokens", 0),
+                    "total_tokens": getattr(chunk.usage, "total_tokens", 0),
+                }
             if not chunk.choices:
                 # Usage chunk (some providers send it last)
                 continue
@@ -186,6 +196,8 @@ class LLMClient:
 
             # Build the accumulated message dict
             msg = {"role": "assistant", "content": "".join(content_parts) or None}
+            if usage:
+                msg["usage"] = usage
             if tool_calls:
                 msg["tool_calls"] = [
                     {

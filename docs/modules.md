@@ -9,8 +9,8 @@
 | `hooks.py` | Event hooks — inspect, mutate, or abort at any loop step; `handoff_hook` |
 | `events.py` | Event types and schema definitions |
 | `structured.py` | JSON extraction + field validation |
-| `sandbox.py` | `run_python` — isolated subprocess (minimal env, temp cwd, timeout) |
+| `sandbox.py` | `run_python` — separate subprocess (minimal env, temp cwd, timeout capped at 60s; process isolation, not a security sandbox) |
 | `observe.py` | `verbose_log` (terminal) + `trace_hook` (JSONL audit trail with run_id) |
-| `observation.py` | ObservationalMemory — distilled cross-run JSONL store |
+| `observation.py` | ObservationalMemory — cross-run JSONL store of short excerpts |
 | `orchestrator.py` | HandoffOrchestrator, handoff/abort markers, session context, `on_failure` routing |
 | `graph_memory.py` | GraphMemory — entity key tracking for relational schemas |

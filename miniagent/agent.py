@@ -20,7 +20,7 @@ from .llm import LLMClient
 from .memory import Memory
 from .orchestrator import make_handoff_marker, make_abort_marker
 from .structured import build_structured_prompt, extract_json
-from .tool import tool
+from .tool import Tool, tool
 
 
 class Agent:
@@ -38,11 +38,11 @@ class Agent:
         self.name = name
         self.stream = stream
         self.stream_hook = stream_hook  # callable(delta_text, accumulated_msg, turn)
-        self.output_type = output_type
+        self.output_type: typing.Any = output_type
         self._output_schema = self._build_output_schema(output_type) if output_type else None
         if output_type:
             self.system_prompt = build_structured_prompt(
-                self._output_schema, self.system_prompt
+                self._build_output_schema(output_type), self.system_prompt
             )
 
     def run(self, user_message: str) -> AgentResult:
@@ -97,7 +97,7 @@ class Agent:
 
             # msg is either a pydantic object (non-stream) or a dict (stream)
             if hasattr(msg, "model_dump"):
-                msg_dict = msg.model_dump()
+                msg_dict = msg.model_dump()  # type: ignore[attr-defined]
             else:
                 msg_dict = msg
             self.memory.add(msg_dict)
@@ -129,6 +129,9 @@ class Agent:
                         text=last_text or make_handoff_marker(tool_ev.data['handoff']),
                         turns=turn, tool_calls=all_tool_calls,
                         usage=usage, handoff=tool_ev.data["handoff"])
+                if tool_ev and tool_ev.data.get("abort"):
+                    return self._aborted("aborted: " + str(tool_ev.data.get("abort_reason", "tool call blocked")),
+                                         turn, all_tool_calls, usage, text=last_text)
 
         return self._aborted(f"max tool calls ({self.max_tool_calls}) reached",
                              max_turns, all_tool_calls, usage, text=last_text)
@@ -149,7 +152,10 @@ class Agent:
                 final_msg = acc_msg
                 if self.stream_hook and delta and delta.content:
                     self.stream_hook(delta.content, acc_msg, turn)
-            return (final_msg or {"role": "assistant", "content": None, "tool_calls": None}), {}
+            usage = {}
+            if final_msg and "usage" in final_msg:
+                usage = final_msg.pop("usage")
+            return (final_msg or {"role": "assistant", "content": None, "tool_calls": None}), usage
         else:
             resp = self.llm.chat(messages, tools=schemas, tool_choice=tool_choice)
             turn_usage = self._usage_dict(resp.usage) if getattr(resp, "usage", None) else {}
@@ -183,6 +189,8 @@ class Agent:
             try:
                 result = tool_obj(args)
             except Exception as e:
+                self.hooks.emit(HookEvent(type=EventType.ERROR, turn=turn,
+                                          tool_name=name, tool_args=args, error=e))
                 result = f"[error: {type(e).__name__}: {e}]"
             self._tool_cache[cache_key] = result
 
@@ -192,6 +200,8 @@ class Agent:
         ev_result = self.hooks.emit(HookEvent(type=EventType.TOOL_RESULT, turn=turn,
                                               tool_name=name, tool_args=args, tool_result=result))
         final_result = ev_result.tool_result if ev_result.tool_result is not None else result
+        if ev_result.data:
+            ev.data.update(ev_result.data)
         return final_result, ev
 
     @staticmethod
@@ -249,14 +259,14 @@ class Agent:
         try:
             raw = extract_json(text)
             if dataclasses.is_dataclass(self.output_type):
-                return self.output_type(**raw)
+                return typing.cast(type, self.output_type)(**raw)
             elif hasattr(self.output_type, 'model_validate'):
                 return self.output_type.model_validate(raw)
             elif isinstance(self.output_type, type) and issubclass(self.output_type, dict):
                 return raw
             else:
                 return raw
-        except (ValueError, TypeError, KeyError) as e:
+        except (ValueError, TypeError, KeyError):
             return None
 
     @staticmethod
@@ -351,7 +361,7 @@ class Agent:
 # Supervisor Pattern (#12)
 # ---------------------------------------------------------------------------
 
-def make_supervisor_tool(agents: dict, description: str = None):
+def make_supervisor_tool(agents: dict, description: str | None = None):
     """Create a tool that lets a supervisor agent call worker agents.
 
     The supervisor's loop IS the orchestration. It calls workers, reads
@@ -408,7 +418,7 @@ def make_supervisor_tool(agents: dict, description: str = None):
 # Agent Composition (#9) — wrap an agent as a tool
 # ---------------------------------------------------------------------------
 
-def make_agent_tool(sub_agent: "Agent", description: str = None) -> "Tool":
+def make_agent_tool(sub_agent: "Agent", description: str | None = None) -> "Tool":
     """Wrap an agent as a tool so a parent agent can call it.
 
     The parent's loop IS the hierarchy — it calls the sub-agent like any
