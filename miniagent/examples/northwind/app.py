@@ -5,14 +5,14 @@ Run: python -m miniagent.examples.northwind.app
 
 from miniagent import HandoffOrchestrator
 
-from .schema import fetch_schema, _schema
-from .tools import shared_state
 from .agents import (
-    create_orchestrator_agent,
-    create_data_fetcher_agent,
     create_data_analyst_agent,
+    create_data_fetcher_agent,
+    create_orchestrator_agent,
     graph_memory,
 )
+from .schema import _schema, fetch_schema
+from .tools import shared_state
 
 
 def main():
@@ -65,11 +65,11 @@ def main():
             shared_state["data_desc"] = ""
             orch.reset_session()
             graph_memory.clear()
-            data_analyst.reset_analyze_attempts()
+            data_analyst.reset_analyze_attempts()  # type: ignore[reportAttributeAccessIssue]
             print("[context reset]")
             continue
 
-        data_analyst.reset_analyze_attempts()
+        data_analyst.reset_analyze_attempts()  # type: ignore[reportAttributeAccessIssue]
 
         if graph_memory.path:
             print(f"  [graph] {graph_memory.focus_path()}")

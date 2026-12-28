@@ -6,7 +6,7 @@ import tempfile
 
 import requests
 
-from miniagent import tool, run_python
+from miniagent import run_python, tool
 
 from .schema import NORTHWIND_URL
 

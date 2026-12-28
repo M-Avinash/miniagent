@@ -7,7 +7,7 @@ name = "miniagent"
 version = "0.2.0"
 description = "A minimal agent framework: agentic loop, tools, hooks, multi-agent handoff"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "openai>=1.0",
     "requests>=2.28",

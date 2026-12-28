@@ -19,7 +19,7 @@ def _entity_type_for(entity_set: str) -> str:
     return entity_set
 
 
-def fetch_schema(entities: list = None) -> dict:
+def fetch_schema(entities: list | None = None) -> dict:
     """Fetch the real field list for each entity from the OData $metadata.
 
     Returns a dict mapping entity set name -> list of field names.

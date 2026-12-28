@@ -14,6 +14,7 @@ from typing import Any
 
 from openai import OpenAI, RateLimitError
 
+
 def _find_config():
     """Look for config.env in: package dir, repo root (parent), cwd."""
     here = os.path.dirname(os.path.abspath(__file__))
@@ -34,6 +35,22 @@ _RETRY_DELAYS = [2, 5, 15]   # seconds to wait before each retry on a 429
 _config_loaded = False
 
 
+def _env_int(name, default):
+    """Parse an int from the environment, falling back to default."""
+    try:
+        return int(os.environ[name])
+    except (KeyError, ValueError):
+        return default
+
+
+def _env_float(name, default):
+    """Parse a float from the environment, falling back to default."""
+    try:
+        return float(os.environ[name])
+    except (KeyError, ValueError):
+        return default
+
+
 def _load_config():
     """Load KEY=VALUE lines from config.env into the environment.
 
@@ -46,13 +63,16 @@ def _load_config():
     if _CONFIG_PATH is None or not os.path.exists(_CONFIG_PATH):
         _config_loaded = True
         return
-    with open(_CONFIG_PATH) as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, _, value = line.partition("=")
-            os.environ.setdefault(key.strip(), value.strip())
+    try:
+        with open(_CONFIG_PATH) as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                os.environ.setdefault(key.strip(), value.strip())
+    except OSError:
+        pass  # unreadable config file: fall back to environment/defaults
     _config_loaded = True
 
 
@@ -81,12 +101,12 @@ class LLMClient:
         _load_config()
         self.max_retries = (
             int(max_retries) if max_retries is not None
-            else int(os.environ.get("MINIAGENT_MAX_RETRIES", len(_RETRY_DELAYS)))
+            else _env_int("MINIAGENT_MAX_RETRIES", len(_RETRY_DELAYS))
         )
         self.model = model or os.environ.get("MINIAGENT_MODEL", "gpt-5.6-luna")
-        self.temperature = float(
-            temperature if temperature is not None
-            else os.environ.get("MINIAGENT_TEMPERATURE", 0.7)
+        self.temperature = (
+            float(temperature) if temperature is not None
+            else _env_float("MINIAGENT_TEMPERATURE", 0.7)
         )
         self.reasoning_effort = (
             reasoning_effort
@@ -94,8 +114,7 @@ class LLMClient:
             else os.environ.get("MINIAGENT_REASONING_EFFORT")
         )
         self.max_tokens = (
-            int(max_tokens) if max_tokens
-            else int(os.environ["MINIAGENT_MAX_TOKENS"]) if os.environ.get("MINIAGENT_MAX_TOKENS") else None
+            int(max_tokens) if max_tokens else _env_int("MINIAGENT_MAX_TOKENS", None)
         )
         api_key = api_key or os.environ.get("OPENAI_API_KEY", "dummy")
         base_url = base_url or os.environ.get("OPENAI_BASE_URL")

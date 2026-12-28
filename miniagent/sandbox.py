@@ -11,6 +11,7 @@ If the code hangs, crashes, or calls os._exit(), only the subprocess
 dies — the agent keeps running. Errors and timeouts come back as strings.
 """
 
+import contextlib
 import os
 import subprocess
 import sys
@@ -72,7 +73,10 @@ def run_python(code: str, timeout: int = 10) -> str:
         code (str): The Python code to execute.
         timeout (int): Max seconds to wait before killing the subprocess.
     """
-    timeout = max(1, min(int(timeout), MAX_TIMEOUT))
+    try:
+        timeout = max(1, min(int(timeout), MAX_TIMEOUT))
+    except (TypeError, ValueError):
+        timeout = 10
     # Create a temp dir for the subprocess to use as its working directory
     sandbox_dir = tempfile.mkdtemp(prefix="miniagent_sandbox_")
     try:
@@ -89,10 +93,8 @@ def run_python(code: str, timeout: int = 10) -> str:
     finally:
         # Clean up the temp dir
         import shutil
-        try:
+        with contextlib.suppress(Exception):
             shutil.rmtree(sandbox_dir, ignore_errors=True)
-        except Exception:
-            pass
 
     parts = [f"[exit {proc.returncode}]"]
     if proc.stdout:

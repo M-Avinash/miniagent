@@ -1,11 +1,11 @@
 """Shared types for the agent framework. No logic here — just data shapes."""
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 
-class EventType(str, Enum):
+class EventType(StrEnum):
     """Named moments in the agent loop that hooks can react to."""
 
     AGENT_START = "agent_start"

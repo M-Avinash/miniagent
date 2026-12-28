@@ -66,7 +66,7 @@ def extract_json(text: str):
     raise ValueError(f"no valid JSON found in text: {text[:200]!r}")
 
 
-def parse_structured(text: str, fields: list = None):
+def parse_structured(text: str, fields: list | None = None):
     """Extract + parse JSON from model text. Optionally check required keys.
 
     `fields` is a list of expected top-level keys; if given and any are missing,

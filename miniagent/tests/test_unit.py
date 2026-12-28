@@ -9,20 +9,35 @@ These run with no network and no LLM — safe for CI. Run:
 
 import io
 import json
-import os
-import tempfile
 from contextlib import redirect_stderr
 
 import pytest
 
 from miniagent import (
-    Agent, LLMClient, Memory, Tool, tool,
-    HookEvent, HookFn, HookPipeline, EventType, AgentResult,
-    build_structured_prompt, extract_json, parse_structured,
-    run_python, verbose_log, trace_hook, ObservationalMemory,
-    HandoffOrchestrator, make_handoff_tool, handoff_hook,
-    make_supervisor_tool, make_agent_tool,
-    GraphMemory, graph_memory_hook, graph_injection_hook,
+    Agent,
+    AgentResult,
+    EventType,
+    GraphMemory,
+    HandoffOrchestrator,
+    HookEvent,
+    HookPipeline,
+    LLMClient,
+    Memory,
+    ObservationalMemory,
+    Tool,
+    build_structured_prompt,
+    extract_json,
+    graph_injection_hook,
+    graph_memory_hook,
+    handoff_hook,
+    make_agent_tool,
+    make_handoff_tool,
+    make_supervisor_tool,
+    parse_structured,
+    run_python,
+    tool,
+    trace_hook,
+    verbose_log,
 )
 
 
@@ -310,7 +325,9 @@ class TestGraphMemory:
         hook = graph_injection_hook(g)
         msgs = [{"role": "system", "content": "You are helpful."}]
         ev = hook(HookEvent(type=EventType.LLM_CALL, messages=msgs))
-        assert "SEMANTIC GRAPH" in ev.messages[0]["content"]
+        msgs = ev.messages
+        assert msgs is not None
+        assert "SEMANTIC GRAPH" in msgs[0]["content"]
 
 
 # ─── 10. Handoff tool & hook ─────────────────────────────────────────────
@@ -408,7 +425,7 @@ class TestOrchestratorState:
 # ─── 16. Northwind example imports (no network) ──────────────────────────
 class TestNorthwindImports:
     def test_tools_are_tools(self):
-        from miniagent.examples.northwind.tools import odata_query, analyze_data
+        from miniagent.examples.northwind.tools import analyze_data, odata_query
         assert isinstance(odata_query, Tool)
         assert isinstance(analyze_data, Tool)
 
@@ -420,8 +437,9 @@ class TestNorthwindImports:
 
     def test_agents_construct(self):
         from miniagent.examples.northwind.agents import (
-            create_orchestrator_agent, create_data_fetcher_agent,
             create_data_analyst_agent,
+            create_data_fetcher_agent,
+            create_orchestrator_agent,
         )
         # Construction must not require network.
         assert create_orchestrator_agent() is not None
@@ -571,7 +589,7 @@ class TestBuildOutputSchema:
         assert "population" in schema["required"]
 
     def test_dataclass_with_default(self):
-        from dataclasses import dataclass, field
+        from dataclasses import dataclass
         @dataclass
         class Config:
             name: str
@@ -594,7 +612,7 @@ class TestBuildOutputSchema:
         from dataclasses import dataclass
         @dataclass
         class Weird:
-            x: "SomeUnknownType"
+            x: "SomeUnknownType"  # pyright: ignore[reportUndefinedVariable]  # deliberately unresolvable
         schema = Agent._build_output_schema(Weird)
         assert schema["properties"]["x"]["type"] == "string"
 
@@ -633,8 +651,9 @@ class TestRegressionFixes:
 
     def test_hook_abort_stops_loop(self):
         """A hook abort on a tool call must stop the run, not feed a marker."""
-        from miniagent import Agent
         from unittest.mock import MagicMock
+
+        from miniagent import Agent
 
         def block_tool(event):
             if event.type == EventType.TOOL_CALL:

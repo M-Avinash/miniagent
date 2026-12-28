@@ -8,8 +8,6 @@
 import os
 import sys
 
-import pytest
-
 # Make `import miniagent` work from a checkout (tests live inside the package).
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if _REPO_ROOT not in sys.path:

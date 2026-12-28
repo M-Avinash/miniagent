@@ -29,8 +29,9 @@ Usage:
     result = orch.run("How many orders were delivered to Germany last quarter?")
 """
 
-from .events import EventType, AgentResult
+from typing import Any
 
+from .events import AgentResult
 
 # ---------------------------------------------------------------------------
 # Markers — the string contract between the agent loop and the orchestrator
@@ -82,8 +83,12 @@ class HandoffOrchestrator:
             provided, the agent's name (if set) or its index is used.
     """
 
-    def __init__(self, agents: list, max_handoffs: int = 10, agent_names: dict = None,
-                 shared_state: dict = None, on_failure=None):
+    def __init__(self, agents: list, max_handoffs: int = 10, agent_names: dict | None = None,
+                 shared_state: dict | None = None, on_failure=None):
+        if not agents:
+            raise ValueError("HandoffOrchestrator needs at least one agent")
+        if max_handoffs < 0:
+            raise ValueError("max_handoffs must be >= 0")
         self.agents = agents
         self.max_handoffs = max_handoffs
         self.agent_names = agent_names or {}
@@ -124,7 +129,7 @@ class HandoffOrchestrator:
             lines.append(f"  A{i}: {qa['answer']}")
         return "\n".join(lines)
 
-    def _build_user_message(self, original_question: str, previous_result: str = None) -> str:
+    def _build_user_message(self, original_question: str, previous_result: str | None = None) -> str:
         """Build a flat user message for an agent.
 
         Structure:
@@ -160,13 +165,15 @@ class HandoffOrchestrator:
         Returns:
             The final AgentResult from the last agent that didn't hand off.
         """
-        current_agent = self.agents[0]
+        current_agent: Any = self.agents[0]
         original_question = user_message  # keep the clean question
         # Build the initial user message (no previous result, just the question)
         user_message = self._build_user_message(original_question)
+        result: AgentResult | None = None  # loop runs at least once (max_handoffs >= 0)
 
         for _ in range(self.max_handoffs + 1):
             result = current_agent.run(user_message)
+            assert result is not None
 
             # Failure routing: if the agent aborted, give on_failure a chance
             # to retry with a different agent or message.
@@ -208,6 +215,7 @@ class HandoffOrchestrator:
                 })
                 return result
 
+        assert result is not None
         return AgentResult(
             text=result.text,
             turns=result.turns,

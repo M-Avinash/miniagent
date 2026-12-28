@@ -18,7 +18,7 @@ from .events import AgentResult, EventType, HookEvent
 from .hooks import HookPipeline
 from .llm import LLMClient
 from .memory import Memory
-from .orchestrator import make_handoff_marker, make_abort_marker
+from .orchestrator import make_abort_marker, make_handoff_marker
 from .structured import build_structured_prompt, extract_json
 from .tool import Tool, tool
 

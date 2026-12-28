@@ -16,9 +16,15 @@ from pathlib import Path
 import pytest
 
 from miniagent import (
-    Agent, tool, EventType,
-    HandoffOrchestrator, make_handoff_tool, handoff_hook,
-    make_supervisor_tool, make_agent_tool, trace_hook,
+    Agent,
+    EventType,
+    HandoffOrchestrator,
+    handoff_hook,
+    make_agent_tool,
+    make_handoff_tool,
+    make_supervisor_tool,
+    tool,
+    trace_hook,
 )
 
 LIVE = os.environ.get("MINIAGENT_RUN_LIVE") == "1"
@@ -140,7 +146,10 @@ class TestNorthwindLive:
         assert len(schema) > 0
 
     def test_schema_prompt_block(self):
-        from miniagent.examples.northwind.schema import fetch_schema, schema_prompt_block
+        from miniagent.examples.northwind.schema import (
+            fetch_schema,
+            schema_prompt_block,
+        )
         fetch_schema()
         block = schema_prompt_block()
         assert "Orders:" in block
@@ -149,12 +158,14 @@ class TestNorthwindLive:
 
 # ─── Ground truth: agent answers must match precomputed values ───────────
 def _build_northwind_orchestrator():
-    from miniagent.examples.northwind.tools import shared_state
     from miniagent.examples.northwind.agents import (
-        create_orchestrator_agent, create_data_fetcher_agent,
-        create_data_analyst_agent, graph_memory,
+        create_data_analyst_agent,
+        create_data_fetcher_agent,
+        create_orchestrator_agent,
+        graph_memory,
     )
     from miniagent.examples.northwind.schema import fetch_schema
+    from miniagent.examples.northwind.tools import shared_state
     fetch_schema()
     orchestrator = create_orchestrator_agent()
     data_fetcher = create_data_fetcher_agent()

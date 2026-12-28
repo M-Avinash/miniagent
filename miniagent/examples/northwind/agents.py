@@ -3,16 +3,16 @@
 from miniagent import (
     Agent,
     EventType,
-    verbose_log,
-    make_handoff_tool,
-    handoff_hook,
     GraphMemory,
-    graph_memory_hook,
     graph_injection_hook,
+    graph_memory_hook,
+    handoff_hook,
+    make_handoff_tool,
+    verbose_log,
 )
 
 from .schema import schema_prompt_block
-from .tools import odata_query, odata_metadata, analyze_data, shared_state
+from .tools import analyze_data, odata_metadata, odata_query
 
 graph_memory: GraphMemory = GraphMemory()
 
@@ -222,5 +222,6 @@ Do NOT set a handoff. Your answer is the final answer."""
         max_tool_calls=10,
     )
 
-    agent.reset_analyze_attempts = lambda: attempts.update(count=0)
+    # Example-specific state on a generic Agent (duck-typed, by design)
+    agent.reset_analyze_attempts = lambda: attempts.update(count=0)  # type: ignore[reportAttributeAccessIssue]
     return agent
