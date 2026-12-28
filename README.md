@@ -97,13 +97,26 @@ MINIAGENT_TOOL_CHOICE=auto
 
 > `MINIAGENT_TOOL_CHOICE=required` is needed for some local models (e.g. Qwen) to reliably call tools; `auto` is the OpenAI default.
 
+All environment variables (constructor arguments override these):
+
+| Variable | Default | What it does |
+| ---------- | --------- | -------------- |
+| `OPENAI_API_KEY` | `dummy` | API key; `dummy` works for local servers |
+| `OPENAI_BASE_URL` | unset (OpenAI) | Base URL for a local or third-party endpoint |
+| `MINIAGENT_MODEL` | `gpt-5.6-luna` | Model name sent with every request |
+| `MINIAGENT_TOOL_CHOICE` | `auto` | Default tool choice; turn 1 always uses `required` when tools exist |
+| `MINIAGENT_TEMPERATURE` | `0.7` | Sampling temperature |
+| `MINIAGENT_MAX_TOKENS` | unset | Max tokens per response |
+| `MINIAGENT_REASONING_EFFORT` | unset | `reasoning_effort` for reasoning models |
+| `MINIAGENT_MAX_RETRIES` | `3` | Retries on HTTP 429 (delays 2s, 5s, 15s) |
+
 **Step 3:** Run the example
 
 ```bash
 python -m miniagent.examples.northwind.app
 ```
 
-You're now in the chatbot. Type a question and press Enter. Type `reset` to clear context, `quit` to exit.
+You're now in the chatbot. Type a question and press Enter. Type `reset` to clear context, `quit` (or `exit`, `q`) to exit.
 
 **Step 4 (optional):** Run the test suite
 
@@ -151,12 +164,23 @@ For multi-agent chains, give each agent a `make_handoff_tool(...)` and run them 
 | **Supervisor** | `make_supervisor_tool(workers)` | One agent dynamically routes to N workers |
 | **Agent as tool** | `make_agent_tool(sub_agent)` | Nest agents: parent calls sub-agent like a tool |
 
-To run agents in parallel, use your own `concurrent.futures.ThreadPoolExecutor` — each `Agent.run()` call is independent, so one thread per agent is all you need.
+To run agents in parallel, use your own `concurrent.futures.ThreadPoolExecutor` — one Agent instance per thread. `run()` clears the instance's memory and resets its tool cache, so two threads sharing one Agent instance will race.
 
 ### Observability
 
-- **`verbose_log(label)`** — human-readable terminal log, per-agent labeled.
+- **`verbose_log(label)`** — human-readable terminal log, per-agent labeled. Add `debug=True` for full message payloads, or `log_file="path.jsonl"` to also write JSONL.
 - **`trace_hook(path, run_id)`** — machine-readable JSONL audit trail. One line per event (LLM call, tool call, result, start/end), timestamped, with `run_id` for correlating multi-agent runs.
+
+### Streaming
+
+Pass `stream=True` and a `stream_hook` to print tokens as they arrive. The hook is called as `stream_hook(delta_text, accumulated_message, turn)` for each token, and the final `AgentResult` is identical to the non-streaming path (usage included). Hooks that read the LLM response see a plain dict in streaming mode instead of a response object.
+
+```python
+def show(delta, msg, turn):
+    print(delta, end="", flush=True)
+
+agent = Agent("...", stream=True, stream_hook=show)
+```
 
 ### Failure routing
 
